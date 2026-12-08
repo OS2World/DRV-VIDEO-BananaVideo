@@ -100,12 +100,26 @@ ArcaOS did not offer other sizes on the test machine.
 `bvbright flip` turns the picture half a turn at once, and back; the chip does it, so nothing gets
 slower. A restart brings the picture back the right way up.
 
+## Changing the size on a running desktop (experimental)
+
+ResMan/2, a separate program by J.P.M. (BSD 3-Clause; not part of Banana Video), switched sizes
+without a restart with Banana Video on the test machine: 1920x1200, 1920x1080 and 1280x800, with
+windows, pointer, clicks and a screen saver working.
+
+1. Add `SET BANANA_LIST=1` before `SET C1=BANANAHW` and restart.
+2. Run ResMan/2 and choose a size. It lists the sizes the driver offers.
+
+Read ResMan/2's own documentation first. It works by changing values inside running ArcaOS system
+modules, so it depends on the ArcaOS version; save your work before switching. A size chosen this
+way lasts until the next restart. With the list on, ArcaOS starts with the size it last stored; if
+that is ever a smaller one, remove the line, restart, and add it again.
+
 ## Known limits
 
 - Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse
   works (fast version only; the plain version moves it). Examined and parked: no usable pointer
   positions reach the driver from that session.
-- No hardware acceleration. The size can only be changed for the next start, not on a running desktop.
+- No hardware acceleration. Banana Video itself changes the size only at a start (see ResMan/2 above for a running desktop).
 - Fast version: the screen is updated about 35 to 60 times a second; pointer pixels that would invert
   the screen (the text I-beam) are black with a white edge; after a DIVE program has drawn, a
   screen capture of that area is black until the desktop redraws it.
