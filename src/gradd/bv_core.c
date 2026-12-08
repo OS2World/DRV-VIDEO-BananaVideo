@@ -27,6 +27,9 @@
 #include "bv_hwptr.h"
 static BV_U32 initPid, pointerStarted;
 #endif
+static BV_U32 rotation;           /* 0, 90 or 270: SET BANANA_ROTATE (BANANAHW only) */
+#ifdef BV_HWPTR
+#endif
 
 #define BV_MAXPROC 64
 #define BV_MARGIN  0x10000UL     /* extra mapped bytes after the largest frame */
@@ -95,6 +98,32 @@ static void n_end(void)
     DosSetFilePtr(h, 0, 2 /* FILE_END */, &pos);
     DosWrite(h, nbuf, (ULONG)nlen, &wr);
     DosClose(h);
+}
+
+#ifdef BV_HWPTR
+/* Ring 3. Turning needs the screen copy, and a screen without padding at the end of its lines. */
+static BV_U32 wanted_rotation(const BV_ModeInfo *m)
+{
+    PSZ s = 0;
+    BV_U32 v = 0;
+
+    if (DosScanEnv("BANANA_SHADOW", &s) != 0 || !s || !*s || *s == '0') return 0;
+    if (DosScanEnv("BANANA_ROTATE", &s) != 0 || !s) return 0;
+    while (*s >= '0' && *s <= '9' && v < 1000) v = v * 10 + (*s++ - '0');
+    if (m->bpp != 32 || m->bytesPerLine != m->width * 4) return 0;
+    return (v == 90 || v == 270) ? v : 0;
+}
+#endif
+
+/* what ArcaOS is told about a mode of the real screen */
+static void upright(BV_ModeInfo *m)
+{
+    BV_U32 w = m->width;
+
+    if (!rotation) return;
+    m->width = m->height;
+    m->height = w;
+    m->bytesPerLine = m->width * 4;
 }
 
 /* ---- per-process slots ---- */
@@ -176,6 +205,10 @@ static BV_U32 do_init(BV_U32 gid, void *pin, void *pout)
 #endif
     pin_image();
     o->classCount = g.classCount;
+#ifdef BV_HWPTR
+    rotation = be->modes(&modeList) ? wanted_rotation(&modeList[0]) : 0;
+    if (rotation && n_begin("rotation=")) { n_hex(rotation); n_end(); }
+#endif
     if (n_begin("INIT gid=")) { n_hex(gid); n_str(" ok, classes=1"); n_end(); }
     if (be->modes(&modeList) && n_begin("backend ")) {
         n_str(be->name); n_str(" phys="); n_hex(modeList[0].vramPhys);
@@ -219,13 +252,16 @@ static BV_U32 do_initproc(void *pout)
     if (!pointerStarted) bv_note3("hwptr: init pid, this pid, registers", initPid, p->pid, (BV_U32)bv_gen9_mmio);
     if (!pointerStarted && bv_gen9_mmio && !bv_gen9_surface && p->pid == initPid) {
         pointerStarted = 1;
-        bv_hwptr_start((volatile BV_U32 *)bv_gen9_mmio, p->ring3, modeList[0].width, modeList[0].height);
+        bv_hwptr_start((volatile BV_U32 *)bv_gen9_mmio, p->ring3, modeList[0].width, modeList[0].height,
+                       rotation);
     }
 #endif
     o->length = sizeof(BV_InitProcOut);
     o->vramVirt = (BV_U32)p->ring3;
-    sh = bv_shadow_attach(p->ring3, modeList[0].bytesPerLine, modeList[0].height);
+    sh = bv_shadow_attach(p->ring3, modeList[0].bytesPerLine, modeList[0].width, modeList[0].height,
+                          rotation);
     if (sh) o->vramVirt = (BV_U32)sh;          /* SET BANANA_SHADOW */
+    else if (rotation) return BV_ERROR;        /* the real screen is not what was announced */
     return BV_OK;
 }
 
@@ -278,6 +314,7 @@ static BV_U32 do_querymodes(void *pin, void *pout)
         for (i = 0; i < n; i++) {
             out[i] = modeList[i];
             out[i].length = sizeof(BV_ModeInfo);
+            upright(&out[i]);
         }
         return BV_OK;
     }
@@ -373,7 +410,12 @@ BV_U32 BV_API bv_core_entry(BV_U32 gid, BV_U32 command, void *pin, void *pout)
            over, so grant it. With UNSUPPORTED, DIVE blits drew nothing on the target. */
         if (command == BV_CMD_REQUESTHW) {
             /* direct drawing announced or finished; ring 0 is the software pointer: nothing to do */
-            if (!AT_RING0() && pin) bv_shadow_direct(pin);
+            if (!AT_RING0() && pin) {
+                /* turned screen: a program that names screen rectangles would draw sideways
+                   garbage on the real screen, so refuse it (it then draws nothing) */
+                if (rotation && (((BV_U32 *)pin)[1] & 1) && ((BV_U32 *)pin)[2]) return BV_UNSUPPORTED;
+                bv_shadow_direct(pin);
+            }
             return BV_OK;
         }
         if (command == BV_CMD_EVENT) return BV_OK;

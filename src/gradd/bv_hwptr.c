@@ -50,7 +50,7 @@ static BV_U32 rendered[IMAGE_SIDE * IMAGE_SIDE];
 static struct {
     volatile BV_U32 *mmio;
     volatile BV_U32 *image;
-    BV_U32 width, height;
+    BV_U32 width, height, turn;
 } h;
 
 /* the arrow, tip at the top left: X = black outline, o = white, . = transparent */
@@ -61,6 +61,19 @@ static const char *const arrow[] = {
     "XX...XooX...", "X.....XooX..", "......XooX..", ".......XX..."
 };
 
+/* copy a picture into image memory, turned like the screen */
+static void put_image(volatile BV_U32 *to, const BV_U32 *from)
+{
+    int u, v, n = IMAGE_SIDE - 1;
+
+    for (v = 0; v < IMAGE_SIDE; v++)
+        for (u = 0; u < IMAGE_SIDE; u++) {
+            int x = h.turn == 90 ? v : h.turn == 270 ? n - v : u;
+            int y = h.turn == 90 ? n - u : h.turn == 270 ? u : v;
+            to[y * IMAGE_SIDE + x] = from[v * IMAGE_SIDE + u];
+        }
+}
+
 static void draw_arrow(void)
 {
     int x, y, rows = sizeof arrow / sizeof arrow[0];
@@ -68,8 +81,9 @@ static void draw_arrow(void)
     for (y = 0; y < IMAGE_SIDE; y++)
         for (x = 0; x < IMAGE_SIDE; x++) {
             char c = (y / 2 < rows && x / 2 < 12) ? arrow[y / 2][x / 2] : '.';   /* drawn twice as big */
-            h.image[y * IMAGE_SIDE + x] = (c == 'X') ? 0xFF000000UL : (c == 'o') ? 0xFFFFFFFFUL : 0;
+            rendered[y * IMAGE_SIDE + x] = (c == 'X') ? 0xFF000000UL : (c == 'o') ? 0xFFFFFFFFUL : 0;
         }
+    put_image(h.image, rendered);
 }
 
 static BV_U32 cursor_pos(long x, long y)
@@ -99,7 +113,7 @@ void bv_hwptr_shape(const void *pin)
 /* put the latest picture into image slot n; returns 0 if it changed while being read */
 static int load_shape(BV_U32 n, long *hotX, long *hotY)
 {
-    BV_U32 serial = shapeSerial, i;
+    BV_U32 serial = shapeSerial;
     volatile BV_U32 *to = h.image + n * (IMAGE_BYTES / 4);
 
     if (serial & 1) return 0;
@@ -107,7 +121,7 @@ static int load_shape(BV_U32 n, long *hotX, long *hotY)
     *hotX = shape.hotX;
     *hotY = shape.hotY;
     if (shapeSerial != serial) return 0;
-    for (i = 0; i < IMAGE_SIDE * IMAGE_SIDE; i++) to[i] = rendered[i];
+    put_image(to, rendered);
     return 1;
 }
 
@@ -155,7 +169,7 @@ static void APIENTRY pointer_thread(ULONG arg)
         return;
     }
     draw_arrow();
-    if (h.image[0] != 0xFF000000UL) {
+    if (h.image[h.turn == 90 ? (IMAGE_SIDE - 1) * IMAGE_SIDE : h.turn == 270 ? IMAGE_SIDE - 1 : 0] != 0xFF000000UL) {
         bv_note3("hwptr: the image did not arrive", h.image[0], 0, 0);
         return;
     }
@@ -183,7 +197,7 @@ static void APIENTRY pointer_thread(ULONG arg)
             }
         } else if (query((HWND)1 /* HWND_DESKTOP */, &pt)) {
             x = pt.x;
-            y = (LONG)h.height - 1 - pt.y;             /* PM counts from the bottom */
+            y = (LONG)(h.turn ? h.width : h.height) - 1 - pt.y;     /* PM counts from the bottom */
             changed = 0;
             if (shapeSerial != loaded) {               /* a new picture: into the other slot */
                 v = shapeSerial;
@@ -196,7 +210,12 @@ static void APIENTRY pointer_thread(ULONG arg)
                     changed = 1;
                 }
             }
-            pos = cursor_pos(x - hotX, y - hotY);
+            if (h.turn == 90)                          /* picture position to screen position */
+                pos = cursor_pos(y - hotY, (long)h.height - 1 - x - (IMAGE_SIDE - 1 - hotX));
+            else if (h.turn == 270)
+                pos = cursor_pos((long)h.width - 1 - y - (IMAGE_SIDE - 1 - hotY), x - hotX);
+            else
+                pos = cursor_pos(x - hotX, y - hotY);
             if (REG(CURCNTR) != CUR_ON) {              /* switched off behind our back */
                 enable(pos, base);
                 last = pos;
@@ -216,7 +235,8 @@ static void APIENTRY pointer_thread(ULONG arg)
     }
 }
 
-void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32 height)
+void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32 height,
+                    BV_U32 rotation)
 {
     TID tid;
 
@@ -224,6 +244,7 @@ void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32
     h.image = (volatile BV_U32 *)(aperture + BV_CUR_IMAGE_OFFSET);
     h.width = width;
     h.height = height;
+    h.turn = rotation;
     if (DosCreateThread(&tid, pointer_thread, 0, 0, 32768) != 0)
         bv_note3("hwptr: no thread", 0, 0, 0);
 }

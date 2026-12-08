@@ -80,12 +80,19 @@ Programs can do the same through export 2 of `BANANAHW.DLL` (see `src/include/bv
 has the interface Doodle's Screen Saver uses for Panorama, but the screen saver has to know the
 driver's name: its DPMS settings work only with an `SSDPMS.DLL` that looks for `BANANAHW`.
 
+## Portrait mode (fast version only)
+
+Add `SET BANANA_ROTATE=90` (or `270`, for the other way) before `SET C1=BANANAHW`, then restart;
+remove the line to go back. `tools/bvrotate.cmd` does this: `bvrotate 90`, `bvrotate 0`. It
+cannot change while the desktop is running. In portrait mode DIVE programs (many video players and
+screen savers) draw nothing, and ArcaOS may rearrange the desktop icons.
+
 ## Known limits
 
 - Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse
   works (fast version only; the plain version moves it). Examined and parked: no usable pointer
   positions reach the driver from that session.
-- No hardware acceleration and no change of resolution.
+- No hardware acceleration and no change of resolution (portrait mode aside).
 - Fast version: the screen is updated about 35 to 60 times a second; pointer pixels that would invert
   the screen (the text I-beam) are black with a white edge; after a DIVE program has drawn, a
   screen capture of that area is black until the desktop redraws it.

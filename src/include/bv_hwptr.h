@@ -14,7 +14,9 @@
 
 /* Ring 3, once, in a client process. mmio: the registers (BAR0); aperture: the framebuffer
    mapping of THIS process, starting at BAR2 and at least BV_CUR_MAP_BYTES long. */
-void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32 height);
+/* width, height: the real screen; rotation (0, 90, 270): how the picture is turned on it. */
+void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32 height,
+                    BV_U32 rotation);
 
 /* Ring 3, from SETPTR (pin: HWSETPTRIN): keeps the picture. Memory copies only. */
 void bv_hwptr_shape(const void *pin);

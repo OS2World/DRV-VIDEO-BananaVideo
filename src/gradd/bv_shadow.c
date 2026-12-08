@@ -32,7 +32,8 @@
 static BV_U8 *shadow;           /* shared memory, same address everywhere */
 static BV_U32 *ref;             /* what the screen holds; shared too */
 static BV_U32 pending, rects[MAXRECTS][4];   /* announced direct drawing */
-static BV_U32 lineDwords, lines;
+static BV_U32 lineDwords, lines;      /* of the picture ArcaOS draws */
+static BV_U32 turn, screenDwords;
 static BV_U32 interval;         /* ms; 0 = feature off */
 static volatile BV_U32 beat, resend;
 static BV_U32 failed;
@@ -106,7 +107,11 @@ static void APIENTRY flush_thread(ULONG arg)
         int full = (seen != resend);
         seen = resend;
         beat = ms_now();
-        sent = bv_shadow_sync((const BV_U32 *)shadow, ref, screen, lineDwords, lines, full);
+        if (turn)
+            sent = bv_shadow_sync_turned((const BV_U32 *)shadow, ref, screen, lineDwords, lines,
+                                         screenDwords, turn, full);
+        else
+            sent = bv_shadow_sync((const BV_U32 *)shadow, ref, screen, lineDwords, lines, full);
         passes++;
         now = ms_now();
         if (sent) { busy++; kb += (sent + 1023) >> 10; lastChange = now; }
@@ -130,7 +135,7 @@ static int start_thread(BV_U8 *vram)
     return DosCreateThread(&tid, flush_thread, (ULONG)vram, 0, 16384) == 0;
 }
 
-BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 height)
+BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height, BV_U32 rotation)
 {
     BV_U8 *mem;
     BV_U32 len, i;
@@ -155,9 +160,17 @@ BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 height)
         bv_note3("shadow: no memory, drawing directly; bytes", len, 0, 0);
         return 0;
     }
-    for (i = 0; i < len / 4; i++) ((BV_U32 *)mem)[i] = ((volatile BV_U32 *)vram)[i];
-    lineDwords = stride / 4;
-    lines = height;
+    turn = rotation;
+    screenDwords = stride / 4;
+    if (turn) {                  /* an upright picture: start black, the screen is sideways */
+        for (i = 0; i < len / 4; i++) ((BV_U32 *)mem)[i] = 0;
+        lineDwords = height;
+        lines = width;
+    } else {
+        for (i = 0; i < len / 4; i++) ((BV_U32 *)mem)[i] = ((volatile BV_U32 *)vram)[i];
+        lineDwords = stride / 4;
+        lines = height;
+    }
     shadow = mem;
     if (!start_thread(vram)) {
         shadow = 0;

@@ -552,6 +552,41 @@ static void t_shape(void)
     CHECK(!bv_shape_take(&s, in), "an impossible size is refused");
 }
 
+/* the turned copy step: where pixels land, what is sent, and the foreign mark */
+static void test_turn(void)
+{
+    enum { W = 40, H = 50, PITCH = 56 };            /* picture W x H; screen H x W, padded lines */
+    static BV_U32 sh[W * H], ref[W * H], scr[PITCH * W];
+    BV_U32 x, y, rot, bad, sent;
+
+    for (rot = 90; rot <= 270; rot += 180) {
+        for (y = 0; y < H; y++)
+            for (x = 0; x < W; x++) sh[y * W + x] = (y << 8) | x;
+        for (x = 0; x < PITCH * W; x++) scr[x] = 0x111111UL;
+        bv_shadow_sync_turned(sh, ref, scr, W, H, PITCH, rot, 1);
+        for (bad = 0, y = 0; y < H; y++)
+            for (x = 0; x < W; x++)
+                if (scr[rot == 90 ? (W - 1 - x) * PITCH + y : x * PITCH + (H - 1 - y)] != ((y << 8) | x)) bad++;
+        printf("%s  turn %lu: every pixel in place (%lu wrong)\n", bad ? "FAIL" : "PASS", rot, bad);
+        if (bad) fails++;
+        for (bad = 0, y = 0; y < W; y++)
+            for (x = H; x < PITCH; x++) if (scr[y * PITCH + x] != 0x111111UL) bad++;
+        sent = bv_shadow_sync_turned(sh, ref, scr, W, H, PITCH, rot, 0);
+        printf("%s  turn %lu: nothing past the lines, nothing sent when unchanged\n",
+               bad || sent ? "FAIL" : "PASS", rot);
+        if (bad || sent) fails++;
+        sh[49 * W + 7] = 0xABCDEFUL;                 /* last band is short */
+        sh[3 * W + 5] = BV_SHADOW_FOREIGN;
+        scr[rot == 90 ? (W - 1 - 5) * PITCH + 3 : 5 * PITCH + (H - 1 - 3)] = 0x222222UL;
+        sent = bv_shadow_sync_turned(sh, ref, scr, W, H, PITCH, rot, 0);
+        bad = scr[rot == 90 ? (W - 1 - 7) * PITCH + 49 : 7 * PITCH + 0] != 0xABCDEFUL;
+        bad |= scr[rot == 90 ? (W - 1 - 5) * PITCH + 3 : 5 * PITCH + (H - 1 - 3)] != 0x222222UL;
+        printf("%s  turn %lu: a change arrives, a foreign pixel is left alone (%lu bytes)\n",
+               bad || !sent ? "FAIL" : "PASS", rot, sent);
+        if (bad || !sent) fails++;
+    }
+}
+
 int main(int argc, char **argv)
 {
     int i, p = 0;
@@ -567,6 +602,7 @@ int main(int argc, char **argv)
     if (!strcmp(what, "gen9") || !strcmp(what, "all")) t_gen9();
     if (!strcmp(what, "sync") || !strcmp(what, "all")) t_sync();
     if (!strcmp(what, "shape") || !strcmp(what, "all")) t_shape();
+    if (!strcmp(what, "turn") || !strcmp(what, "all")) test_turn();
     if (!strcmp(what, "shadow")) t_shadow(argc > 2 ? argv[2] : "BANANAGD");
     if (!strcmp(what, "all")) t_dll("BANANAGD", 0);
     printf("== %d failure(s)\n", fails);

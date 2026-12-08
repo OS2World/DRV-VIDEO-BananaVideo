@@ -15,9 +15,18 @@
 BV_U32 bv_shadow_sync(const BV_U32 *shadow, BV_U32 *ref, BV_U32 *screen,
                       BV_U32 lineDwords, BV_U32 lines, int full);
 
+/* Pure function (bv_sync.c): the same for a screen turned by rotation (90 or 270) degrees. shadow
+   and ref are width x height as ArcaOS sees it; screen is height x width, screenDwords per line.
+   90: picture pixel (x, y) shows at screen column y, line width-1-x. 270: column height-1-y,
+   line x. Returns the bytes written. */
+#define BV_TURN_BAND 16
+BV_U32 bv_shadow_sync_turned(const BV_U32 *shadow, BV_U32 *ref, BV_U32 *screen, BV_U32 width,
+                             BV_U32 height, BV_U32 screenDwords, BV_U32 rotation, int full);
+
 /* Ring 3, from INITPROC. vram is the calling process's framebuffer mapping. Returns the address
    to hand out instead of it, or 0 (feature off or unavailable). */
-BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 height);
+/* stride, width, height describe the real screen; rotation is 0, 90 or 270. */
+BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height, BV_U32 rotation);
 
 /* Marks a pixel of the shadow whose screen content is somebody else's. Drawing leaves the unused
    top byte of a pixel 0, so a real pixel never equals it. It is never sent to the screen. */

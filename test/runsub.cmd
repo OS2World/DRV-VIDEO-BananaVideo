@@ -8,6 +8,7 @@ echo ### parser and Gen9 decode
 %T% gen9
 %T% sync
 %T% shape
+%T% turn
 echo ### helpers and PCI
 %T% wrap
 %T% pci
