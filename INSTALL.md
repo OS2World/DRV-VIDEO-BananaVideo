@@ -95,6 +95,11 @@ the screen, add `SET BANANA_MODE=1280x800` before `SET C1=BANANAHW` and restart.
 `tools/bvres.cmd` does this: `bvres 1280x800`, `bvres native`. The Screen settings page of
 ArcaOS did not offer other sizes on the test machine.
 
+## Upside down (fast version only)
+
+`bvbright flip` turns the picture half a turn at once, and back; the chip does it, so nothing gets
+slower. A restart brings the picture back the right way up.
+
 ## Known limits
 
 - Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse

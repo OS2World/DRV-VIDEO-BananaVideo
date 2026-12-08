@@ -70,6 +70,7 @@ void bv_bright_start(volatile BV_U32 *mmio)
     block = (BV_Bright *)mem;
     block->request = 0;
     block->power = 0;
+    block->flip = 0;
     block->current = percent();
     block->magic = BV_BRIGHT_MAGIC;
     ready = 1;
@@ -93,6 +94,13 @@ BV_U32 BV_API BananaDpms(BV_U32 cmd, BV_U32 *data)
     if (!ready || !data) return 1;
     if (cmd == 0) { *data = 7; return 0; }
     if (cmd == 1) { offWanted = *data != 0; return 0; }
+    return 1;
+}
+
+int bv_bright_flip(void)
+{
+    if (!block || !block->flip) return 0;
+    block->flip = 0;
     return 1;
 }
 

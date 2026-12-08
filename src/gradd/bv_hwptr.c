@@ -18,6 +18,7 @@
 
 #define PLANE_CTL      0x70180
 #define PLANE_SIZE     0x70190
+#define PLANE_SURF     0x7019C
 #define PLANE_BUF_CFG  0x7027C
 #define CURCNTR        0x70080
 #define CURBASE        0x70084
@@ -31,6 +32,8 @@
 #define DDB_START      448            /* buffer blocks for the cursor: 448..479 */
 #define DDB_END        479
 #define CUR_ON         0x27           /* 64x64 ARGB */
+#define CUR_TURNED     0x8000         /* the picture half a turn (MCURSOR_ROTATE_180) */
+#define PLANE_TURNED   2              /* PLANE_CTL bits 1:0 */
 #define WM0_VALUE      0x80004008UL   /* enabled, 1 line, 8 blocks */
 
 #define START_DELAY_MS 8000           /* let Presentation Manager come up first */
@@ -52,7 +55,13 @@ static struct {
     volatile BV_U32 *mmio;
     volatile BV_U32 *image;
     BV_U32 width, height, turn;
+    BV_U32 flipped;              /* the chip shows plane and cursor half a turn */
 } h;
+
+#define CURSOR_ON (h.flipped ? CUR_ON | CUR_TURNED : CUR_ON)
+
+/* position of the cursor picture's top left corner on the screen as it is read out */
+static BV_U32 screen_pos(long x, long y);
 
 /* the arrow, tip at the top left: X = black outline, o = white, . = transparent */
 static const char *const arrow[] = {
@@ -94,12 +103,21 @@ static BV_U32 cursor_pos(long x, long y)
     return (py << 16) | px;
 }
 
+static BV_U32 screen_pos(long x, long y)
+{
+    if (h.flipped) {             /* the same square, half a turn round the screen's middle */
+        x = (long)h.width - IMAGE_SIDE - x;
+        y = (long)h.height - IMAGE_SIDE - y;
+    }
+    return cursor_pos(x, y);
+}
+
 static void enable(BV_U32 pos, BV_U32 base)
 {
     REG(CUR_WM0) = WM0_VALUE;
     REG(CUR_BUF_CFG) = ((BV_U32)DDB_END << 16) | DDB_START;
     REG(CUR_FBC_CTL) = 0;
-    REG(CURCNTR) = CUR_ON;
+    REG(CURCNTR) = CURSOR_ON;
     REG(CURPOS) = pos;
     REG(CURBASE) = base;
 }
@@ -213,12 +231,12 @@ static void APIENTRY pointer_thread(ULONG arg)
                 }
             }
             if (h.turn == 90)                          /* picture position to screen position */
-                pos = cursor_pos(y - hotY, (long)h.height - 1 - x - (IMAGE_SIDE - 1 - hotX));
+                pos = screen_pos(y - hotY, (long)h.height - 1 - x - (IMAGE_SIDE - 1 - hotX));
             else if (h.turn == 270)
-                pos = cursor_pos((long)h.width - 1 - y - (IMAGE_SIDE - 1 - hotY), x - hotX);
+                pos = screen_pos((long)h.width - 1 - y - (IMAGE_SIDE - 1 - hotY), x - hotX);
             else
-                pos = cursor_pos(x - hotX, y - hotY);
-            if (REG(CURCNTR) != CUR_ON) {              /* switched off behind our back */
+                pos = screen_pos(x - hotX, y - hotY);
+            if (REG(CURCNTR) != CURSOR_ON) {              /* switched off behind our back */
                 enable(pos, base);
                 last = pos;
             } else if (pos != last || changed) {
@@ -232,6 +250,12 @@ static void APIENTRY pointer_thread(ULONG arg)
         if (!(loops & 3)) {                            /* brightness and screen off */
             if (!query((HWND)1 /* HWND_DESKTOP */, &pt)) pt.x = pt.y = 0;
             bv_bright_poll(events, ((BV_U32)pt.y << 16) | ((BV_U32)pt.x & 0xFFFF));
+            if (bv_bright_flip()) {                    /* half a turn, done by the chip */
+                h.flipped = !h.flipped;
+                REG(PLANE_CTL) = (REG(PLANE_CTL) & ~3UL) | (h.flipped ? PLANE_TURNED : 0);
+                REG(PLANE_SURF) = REG(PLANE_SURF);     /* makes it take effect */
+                bv_note3("hwptr: half turn, flipped, plane control", h.flipped, REG(PLANE_CTL), 0);
+            }
         }
         bv_wait_ms(&timer, 8);
     }

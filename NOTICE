@@ -22,7 +22,8 @@ The hardware pointer (src/gradd/bv_hwptr.c) likewise follows the register defini
 and the write order of intel_cursor.c and intel_cursor_regs.h (MIT, Copyright (c) Intel Corporation). GPL-licensed i915 files and libgfxinit are not used.
 The brightness control (src/gradd/bv_bright.c) follows intel_backlight_regs.h and
 intel_backlight.c (MIT, Copyright (c) Intel Corporation).
-The picture size (src/gradd/bv_scale.c, bv_fit.c) follows intel_display_regs.h,
+The half turn (src/gradd/bv_hwptr.c) uses the rotation bits of skl_universal_plane_regs.h and
+intel_cursor_regs.h. The picture size (src/gradd/bv_scale.c, bv_fit.c) follows intel_display_regs.h,
 skl_universal_plane_regs.h and skl_scaler.c (MIT, Copyright (c) Intel Corporation).
 
 Source comments of the form "SPEC n" refer to sections of the OpenGRADD interface notes,

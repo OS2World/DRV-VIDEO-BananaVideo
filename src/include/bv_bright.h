@@ -5,7 +5,7 @@
 #include "bv.h"
 
 /*
- * Panel brightness and screen off (BANANAHW only). The driver owns the registers; a program asks
+ * Panel brightness, screen off and half turn (BANANAHW only). The driver owns the registers; a program asks
  * through a block of named shared memory that the driver creates, or, for screen off, through
  * the exported function BananaDpms.
  */
@@ -21,6 +21,7 @@ typedef struct {
     volatile BV_U32 request;             /* percent to set; the driver clears it when done */
     volatile BV_U32 current;             /* percent in effect */
     volatile BV_U32 power;               /* BV_POWER_OFF or _ON; the driver clears it when done */
+    volatile BV_U32 flip;                /* 1: turn the picture half a turn; cleared when done */
 } BV_Bright;
 
 /* Driver side, ring 3, in the process that holds the register mapping. */
@@ -28,6 +29,8 @@ void bv_bright_start(volatile BV_U32 *mmio);
 /* events: count of session notices; pointer: the pointer position, packed. Either one changing
    while the screen is off switches it on again. Call about 25 times a second. */
 void bv_bright_poll(BV_U32 events, BV_U32 pointer);
+/* 1 once for each half turn asked for; the pointer thread does the turning. */
+int  bv_bright_flip(void);
 
 /*
  * Export 2 of BANANAHW.DLL, callable from any process (system linkage):
