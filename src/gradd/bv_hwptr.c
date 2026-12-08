@@ -208,7 +208,10 @@ static void APIENTRY pointer_thread(ULONG arg)
             }
         }
         if (++loops == 4000) bv_note3("hwptr: loops moves position", loops, moves, last);
-        if (!(loops & 31)) bv_bright_poll();           /* about four times a second */
+        if (!(loops & 3)) {                            /* brightness and screen off */
+            if (!query((HWND)1 /* HWND_DESKTOP */, &pt)) pt.x = pt.y = 0;
+            bv_bright_poll(events, ((BV_U32)pt.y << 16) | ((BV_U32)pt.x & 0xFFFF));
+        }
         bv_wait_ms(&timer, 8);
     }
 }

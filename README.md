@@ -2,14 +2,14 @@
 
 An open display driver for ArcaOS, aimed first at Intel Skylake graphics (8086:1916).
 
-**State: version 0.2, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
+**State: version 0.3, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
 Read [INSTALL.md](INSTALL.md) before installing. Two builds:
 
 - `BANANAGD.DLL`: plain. Draws into the screen the firmware set up; ArcaOS draws the pointer.
   Window dragging and scrolling are slow (they read video memory).
 - `BANANAHW.DLL`: fast, with `SET BANANA_SHADOW=1`: a copy of the screen in system memory
   (fast dragging) and a pointer drawn by the Intel cursor plane, with the ArcaOS pointer shapes
-  and pointer sets, and panel brightness with `bvbright` (screen-inverting pixels are shown black with a white edge).
+  and pointer sets, and panel brightness and screen off with `bvbright` (screen-inverting pixels are shown black with a white edge).
   In Win-OS/2 full screen the pointer does not move; video playback works on the test machine.
 
 No acceleration, no change of resolution. Experimental: keep a way back.
@@ -22,7 +22,7 @@ No acceleration, no change of resolution. Experimental: keep a way back.
 | `src\bdm` | backends: Intel Gen9 detection, and the manual framebuffer setting |
 | `src\include` | headers |
 | `test` | console tests; they never change the display |
-| `tools` | `bvprobe` (what the driver would detect, read only), `bvbench` (drawing speed) and `bvbright` (panel brightness) |
+| `tools` | `bvprobe` (what the driver would detect, read only), `bvbench` (drawing speed) and `bvbright` (panel brightness and screen off) |
 
 ## Build and test (on ArcaOS, Open Watcom 2)
 

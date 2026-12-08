@@ -63,7 +63,7 @@ bin\d\bv_bright.obj: src\gradd\bv_bright.c $(HDRS)
 	wcc386 $(DFLAGS) -fo=$@ src\gradd\bv_bright.c
 HWL = bin\d\bv_entry.obj,bin\d\core_hw.obj,bin\d\bv_proc.obj,bin\d\bv_vman.obj,bin\d\bv_pci.obj,bin\d\bv_names.obj,bin\d\bdm_fb.obj,bin\d\bv_fbconf.obj,bin\d\bdm_gen9.obj,bin\d\bv_gen9.obj,bin\d\bv_shadow.obj,bin\d\bv_sync.obj,bin\d\bdm_select.obj,bin\d\bv_hwptr.obj,bin\d\bv_shape.obj,bin\d\bv_bright.obj
 bin\bananahw.dll: $(CORE) bin\d\core_hw.obj bin\d\bv_hwptr.obj bin\d\bv_bright.obj bin\d\bv_shape.obj bin\d\bdm_select.obj
-	wlink system os2v2_dll $(ATTR) name $@ file $(HWL) option quiet,map=bin\bananahw.map library os2386 export HWEntry.1 resident
+	wlink system os2v2_dll $(ATTR) name $@ file $(HWL) option quiet,map=bin\bananahw.map library os2386 export HWEntry.1 resident export BananaDpms.2 resident
 
 bin\e\bv_vman.obj: src\gradd\bv_vman.c $(HDRS)
 	wcc386 $(EFLAGS) -fo=$@ src\gradd\bv_vman.c

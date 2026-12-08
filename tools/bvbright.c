@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: BSD-3-Clause */
 /* Copyright (c) 2026, Banana Video contributors */
 /*
- * bvbright - panel brightness, through the BANANAHW driver (see bv_bright.h).
+ * bvbright - panel brightness and screen off, through the BANANAHW driver (see bv_bright.h).
  *   bvbright          show the brightness
  *   bvbright 60       set 60 percent (10 to 100)
  *   bvbright up|down  10 percent brighter or dimmer
  *   bvbright test     40 percent for 5 seconds, then back to what it was
+ *   bvbright off      screen off for 10 seconds (moving the mouse ends it sooner)
  * Touches no hardware itself.
  */
 #define INCL_DOSPROCESS
@@ -34,16 +35,17 @@ int main(int argc, char **argv)
     PVOID mem = 0;
     BV_Bright *b;
     BV_U32 before;
-    int test = 0, want = 0, step = 0;
+    int test = 0, want = 0, step = 0, off = 0;
 
     if (argc > 1) {
         if (!strcmp(argv[1], "test")) test = 1;
+        else if (!strcmp(argv[1], "off")) off = 1;
         else if (!strcmp(argv[1], "up")) step = 10;
         else if (!strcmp(argv[1], "down")) step = -10;
         else {
             want = atoi(argv[1]);
             if (want < BV_BRIGHT_LOWEST || want > 100) {
-                printf("use: bvbright [%d..100 | up | down | test]\n", BV_BRIGHT_LOWEST);
+                printf("use: bvbright [%d..100 | up | down | off | test]\n", BV_BRIGHT_LOWEST);
                 return 2;
             }
         }
@@ -55,6 +57,13 @@ int main(int argc, char **argv)
     }
     b = (BV_Bright *)mem;
     before = b->current;
+    if (off) {
+        b->power = BV_POWER_OFF;
+        DosSleep(10000);
+        b->power = BV_POWER_ON;
+        printf("screen was off\n");
+        return 0;
+    }
     if (test) {
         printf("was %lu%%\n", before);
         if (!ask(b, 40)) return 1;

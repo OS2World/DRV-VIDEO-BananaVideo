@@ -73,6 +73,13 @@ The screen starts at the firmware's level (full on the test machine). For anothe
 add `SET BANANA_BRIGHT=60` to `CONFIG.SYS` before `SET C1=`. The keyboard's brightness keys do
 not reach ArcaOS.
 
+## Screen off (fast version only)
+
+`bvbright off` switches the backlight off for 10 seconds; moving the mouse ends it sooner.
+Programs can do the same through export 2 of `BANANAHW.DLL` (see `src/include/bv_bright.h`). It
+has the interface Doodle's Screen Saver uses for Panorama, but the screen saver has to know the
+driver's name: its DPMS settings work only with an `SSDPMS.DLL` that looks for `BANANAHW`.
+
 ## Known limits
 
 - Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse
