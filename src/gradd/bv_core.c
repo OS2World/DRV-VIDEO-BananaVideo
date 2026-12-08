@@ -25,9 +25,14 @@
 #ifdef BV_HWPTR
 #include "bv_gen9.h"
 #include "bv_hwptr.h"
+#include "bv_scale.h"
 static BV_U32 initPid, pointerStarted;
 #endif
 static BV_U32 rotation;           /* 0, 90 or 270: SET BANANA_ROTATE (BANANAHW only) */
+static BV_U32 pictureW, pictureH; /* not 0: the picture size in use (BANANAHW only) */
+static BV_U32 sizes;              /* picture sizes on offer; 0: only the firmware's mode */
+#define BV_SIZES 8
+static BV_U32 sizeW[BV_SIZES], sizeH[BV_SIZES];
 #ifdef BV_HWPTR
 #endif
 
@@ -115,11 +120,23 @@ static BV_U32 wanted_rotation(const BV_ModeInfo *m)
 }
 #endif
 
-/* what ArcaOS is told about a mode of the real screen */
+/* the detected mode, with the picture size that will really be used */
+static void screen_mode(BV_ModeInfo *m)
+{
+    if (!pictureW) return;
+    m->width = pictureW;
+    m->height = pictureH;
+    m->bytesPerLine = pictureW * 4;
+    m->apertureSize = m->totalVram = (pictureW * 4 * pictureH + 0xFFF) & ~0xFFFUL;
+}
+
+/* what ArcaOS is told about a mode */
 static void upright(BV_ModeInfo *m)
 {
-    BV_U32 w = m->width;
+    BV_U32 w;
 
+    screen_mode(m);
+    w = m->width;
     if (!rotation) return;
     m->width = m->height;
     m->height = w;
@@ -151,13 +168,18 @@ static BV_Proc *proc_find(BV_U32 pid, int create)
 /* Bytes of framebuffer to map: largest visible frame plus margin, capped. */
 static BV_U32 map_length(const BV_ModeInfo *m, BV_U32 n)
 {
-    BV_U32 i, big = 0, len;
+    BV_U32 i, big = 0, len, cap = m[0].totalVram;
+
     for (i = 0; i < n; i++) {
         BV_U32 f = m[i].bytesPerLine * m[i].height;
         if (f > big) big = f;
     }
+    if (sizes) {                         /* picture sizes of our own: the first is the largest */
+        big = sizeW[0] * 4 * sizeH[0];
+        cap = (big + 0xFFF) & ~0xFFFUL;
+    }
     len = big + BV_MARGIN;
-    if (m[0].totalVram && len > m[0].totalVram) len = m[0].totalVram;
+    if (cap && len > cap) len = cap;
 #ifdef BV_HWPTR
     if (bv_gen9_mmio && !bv_gen9_surface && len < BV_CUR_MAP_BYTES) len = BV_CUR_MAP_BYTES;
 #endif
@@ -206,7 +228,30 @@ static BV_U32 do_init(BV_U32 gid, void *pin, void *pout)
     pin_image();
     o->classCount = g.classCount;
 #ifdef BV_HWPTR
-    rotation = be->modes(&modeList) ? wanted_rotation(&modeList[0]) : 0;
+    rotation = 0;
+    pictureW = pictureH = 0;
+    sizes = 0;
+    if (be->modes(&modeList)) {
+        BV_ModeInfo real = modeList[0];
+        PSZ turnWanted = 0;
+        /* the screen copy is needed for rotation, and a chosen size excludes it */
+        int turning = DosScanEnv("BANANA_ROTATE", &turnWanted) == 0 && turnWanted != 0;
+
+        /* SET BANANA_LIST=1 offers several sizes to ArcaOS. Off by default: the Screen settings page
+           of the test machine shows only the one in use, which then cannot be changed there. */
+        PSZ listWanted = 0;
+        int many = !turning && DosScanEnv("BANANA_LIST", &listWanted) == 0 && listWanted != 0;
+
+        if (bv_gen9_mmio && !bv_gen9_surface)
+            sizes = bv_scale_init((volatile BV_U32 *)bv_gen9_mmio, &modeList[0], many, !turning,
+                                  sizeW, sizeH);
+        if (sizes) {
+            pictureW = sizeW[0];
+            pictureH = sizeH[0];
+        }
+        screen_mode(&real);
+        rotation = wanted_rotation(&real);
+    }
     if (rotation && n_begin("rotation=")) { n_hex(rotation); n_end(); }
 #endif
     if (n_begin("INIT gid=")) { n_hex(gid); n_str(" ok, classes=1"); n_end(); }
@@ -224,6 +269,7 @@ static BV_U32 do_initproc(void *pout)
     BV_U32 n, rc;
     BV_Proc *p;
     BV_U8 *sh;
+    BV_ModeInfo seen;               /* the mode as ArcaOS sees it, if smaller */
 
     if (AT_RING0()) return BV_ERROR;          /* needs process id and mapping: ring 3 only */
     if (!o) return BV_ERR_BAD_PARAM;
@@ -247,19 +293,21 @@ static BV_U32 do_initproc(void *pout)
         }
         bv_trace_start();
     }
+    seen = modeList[0];
+    screen_mode(&seen);
 #ifdef BV_HWPTR
     /* the register mapping was made by INIT: use it only in that same process */
+    if (!pointerStarted && p->pid == initPid) bv_scale_show(1);
     if (!pointerStarted) bv_note3("hwptr: init pid, this pid, registers", initPid, p->pid, (BV_U32)bv_gen9_mmio);
     if (!pointerStarted && bv_gen9_mmio && !bv_gen9_surface && p->pid == initPid) {
         pointerStarted = 1;
-        bv_hwptr_start((volatile BV_U32 *)bv_gen9_mmio, p->ring3, modeList[0].width, modeList[0].height,
-                       rotation);
+        bv_hwptr_start((volatile BV_U32 *)bv_gen9_mmio, p->ring3, seen.width, seen.height, rotation);
     }
 #endif
     o->length = sizeof(BV_InitProcOut);
     o->vramVirt = (BV_U32)p->ring3;
-    sh = bv_shadow_attach(p->ring3, modeList[0].bytesPerLine, modeList[0].width, modeList[0].height,
-                          rotation);
+    sh = bv_shadow_attach(p->ring3, seen.bytesPerLine, seen.width, seen.height, rotation,
+                          sizes ? sizeW[0] * 4 * sizeH[0] : 0);
     if (sh) o->vramVirt = (BV_U32)sh;          /* SET BANANA_SHADOW */
     else if (rotation) return BV_ERROR;        /* the real screen is not what was announced */
     return BV_OK;
@@ -305,6 +353,29 @@ static BV_U32 do_querymodes(void *pin, void *pout)
         return BV_ERR_BAD_PARAM;
 
     n = be->modes(&modeList);
+#ifdef BV_HWPTR
+    if (n && sizes) {                /* our own list, made from the detected mode */
+        if (sel == BV_QM_COUNT) {
+            *(BV_U32 *)pout = sizes;
+            return BV_OK;
+        }
+        if (sel != BV_QM_DATA) return BV_ERR_BAD_PARAM;
+        out = (BV_ModeInfo *)pout;
+        for (i = 0; i < sizes; i++) {
+            BV_U32 keepW = pictureW, keepH = pictureH;
+            out[i] = modeList[0];
+            out[i].length = sizeof(BV_ModeInfo);
+            out[i].modeId = i + 1;
+            out[i].refreshHz = 60;           /* the panel's own rate; the settings page may skip 0 */
+            pictureW = sizeW[i];
+            pictureH = sizeH[i];
+            upright(&out[i]);
+            pictureW = keepW;
+            pictureH = keepH;
+        }
+        return BV_OK;
+    }
+#endif
     if (sel == BV_QM_COUNT) {
         *(BV_U32 *)pout = n;
         return BV_OK;
@@ -328,6 +399,22 @@ static BV_U32 do_setmode(void *pin)
     if (!pin) return BV_ERR_BAD_PARAM;
     id = *(BV_U32 *)pin;
     n = be->modes(&modeList);
+#ifdef BV_HWPTR
+    if (n && sizes) {
+        i = (id & 0x7FFFFFFFUL) - 1;           /* bit 31: "linear buffer" marker of callers */
+        if (i >= sizes) return BV_ERR_BAD_PARAM;
+        pictureW = sizeW[i];
+        pictureH = sizeH[i];
+        g.mode = id;
+        bv_scale_select(pictureW, pictureH);   /* the thread with the registers follows */
+        bv_shadow_size(pictureW * 4, pictureH);
+        bv_hwptr_size(pictureW, pictureH);
+        bv_shadow_resend();
+        bv_hwptr_event(BV_EVENT_FOREGROUND);
+        if (n_begin("SETMODE id=")) { n_hex(id); n_str(" size="); n_hex((pictureW << 16) | pictureH); n_end(); }
+        return BV_OK;
+    }
+#endif
     for (i = 0; i < n; i++)
         if (modeList[i].modeId == id) {
             rc = be->setmode(id);

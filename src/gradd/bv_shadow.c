@@ -33,7 +33,7 @@ static BV_U8 *shadow;           /* shared memory, same address everywhere */
 static BV_U32 *ref;             /* what the screen holds; shared too */
 static BV_U32 pending, rects[MAXRECTS][4];   /* announced direct drawing */
 static BV_U32 lineDwords, lines;      /* of the picture ArcaOS draws */
-static BV_U32 turn, screenDwords;
+static BV_U32 turn, screenDwords, room;
 static BV_U32 interval;         /* ms; 0 = feature off */
 static volatile BV_U32 beat, resend;
 static BV_U32 failed;
@@ -135,7 +135,8 @@ static int start_thread(BV_U8 *vram)
     return DosCreateThread(&tid, flush_thread, (ULONG)vram, 0, 16384) == 0;
 }
 
-BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height, BV_U32 rotation)
+BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height, BV_U32 rotation,
+                        BV_U32 reserve)
 {
     BV_U8 *mem;
     BV_U32 len, i;
@@ -152,8 +153,9 @@ BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height,
     if (!interval || !vram || !stride || (stride & 3) || !height) return 0;
 
     len = stride * height;
-    mem = (BV_U8 *)bv_VHAllocMem(len + MARGIN);
-    if (mem) ref = (BV_U32 *)bv_VHAllocMem(len);
+    room = reserve > len ? reserve : len;
+    mem = (BV_U8 *)bv_VHAllocMem(room + MARGIN);
+    if (mem) ref = (BV_U32 *)bv_VHAllocMem(room);
     if (!mem || !ref) {
         if (mem) bv_VHFreeMem(mem);
         failed = 1;
@@ -181,9 +183,20 @@ BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height,
         bv_note3("shadow: no thread, drawing directly", 0, 0, 0);
         return 0;
     }
-    i = bv_VHLockMem(mem, len, 1);      /* the software renderer may touch it at interrupt time */
+    i = bv_VHLockMem(mem, room, 1);      /* the software renderer may touch it at interrupt time */
     bv_note3("shadow at, bytes, lock rc", (BV_U32)mem, len, i);
     return shadow;
+}
+
+void bv_shadow_size(BV_U32 stride, BV_U32 height)
+{
+    if (!shadow || turn || stride * height > room || (stride & 3)) return;
+    if (stride / 4 == lineDwords && height == lines) return;
+    lines = 0;                   /* the copying thread sees nothing while the numbers change */
+    lineDwords = stride / 4;
+    screenDwords = stride / 4;
+    lines = height;
+    resend++;
 }
 
 /* one rectangle of the screen now holds somebody else's pixels */

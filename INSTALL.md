@@ -87,12 +87,20 @@ remove the line to go back. `tools/bvrotate.cmd` does this: `bvrotate 90`, `bvro
 cannot change while the desktop is running. In portrait mode DIVE programs (many video players and
 screen savers) draw nothing, and ArcaOS may rearrange the desktop icons.
 
+## Screen size (fast version only)
+
+The driver uses the panel's full size, also when the firmware started with a smaller, stretched
+picture (the test machine did that after portrait mode). For a smaller desktop, stretched to fill
+the screen, add `SET BANANA_MODE=1280x800` before `SET C1=BANANAHW` and restart.
+`tools/bvres.cmd` does this: `bvres 1280x800`, `bvres native`. The Screen settings page of
+ArcaOS did not offer other sizes on the test machine.
+
 ## Known limits
 
 - Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse
   works (fast version only; the plain version moves it). Examined and parked: no usable pointer
   positions reach the driver from that session.
-- No hardware acceleration and no change of resolution (portrait mode aside).
+- No hardware acceleration. The size can only be changed for the next start, not on a running desktop.
 - Fast version: the screen is updated about 35 to 60 times a second; pointer pixels that would invert
   the screen (the text I-beam) are black with a white edge; after a DIVE program has drawn, a
   screen capture of that area is black until the desktop redraws it.

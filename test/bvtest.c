@@ -28,6 +28,7 @@
 #include "bv_gen9.h"
 #include "bv_shadow.h"
 #include "bv_shape.h"
+#include "bv_scale.h"
 #include "bv_fbconf.h"
 
 static int fails;
@@ -587,6 +588,41 @@ static void test_turn(void)
     }
 }
 
+/* the scaled mode: which sizes are taken, where the picture goes, the start phase */
+static void test_fit(void)
+{
+    static const struct { const char *s; int ok; } sizes[] = {
+        { "1280x800", 1 }, { "1680x1050", 1 }, { "1024x768", 1 }, { "1920x1080", 1 },
+        { "1920x1200", 0 }, { "1366x768", 0 }, { "2560x1440", 0 }, { "640x400", 0 },
+        { "1280", 0 }, { "1280x800x32", 0 }, { "", 0 } };
+    BV_U32 i, w, h, x, y, ww, wh, bad = 0;
+
+    for (i = 0; i < sizeof sizes / sizeof sizes[0]; i++)
+        if (bv_fit_parse(sizes[i].s, 1920, 1200, &w, &h) != sizes[i].ok) { printf("      size '%s'\n", sizes[i].s); bad++; }
+    printf("%s  scale: sizes accepted and refused\n", bad ? "FAIL" : "PASS");
+    if (bad) fails++;
+    bv_fit_window(1280, 800, 1920, 1200, &x, &y, &ww, &wh);
+    bad = x != 0 || y != 0 || ww != 1920 || wh != 1200;
+    bv_fit_window(1920, 1080, 1920, 1200, &x, &y, &ww, &wh);
+    bad |= x != 0 || y != 60 || ww != 1920 || wh != 1080;
+    bv_fit_window(1024, 768, 1920, 1200, &x, &y, &ww, &wh);
+    bad |= x != 160 || y != 0 || ww != 1600 || wh != 1200;
+    printf("%s  scale: fills the panel, or bars with the picture centred\n", bad ? "FAIL" : "PASS");
+    if (bad) fails++;
+    {
+        BV_U32 lw[8], lh[8], n = bv_fit_list(1920, 1200, lw, lh, 8);
+        bad = n != 6 || lw[0] != 1920 || lh[0] != 1200 || lw[1] != 1920 || lh[1] != 1080 || lw[5] != 1024;
+        bad |= bv_fit_list(1920, 1200, lw, lh, 1) != 1 || lw[0] != 1920;
+        bad |= bv_fit_list(1280, 800, lw, lh, 8) != 2 || lw[1] != 1024 || lh[1] != 768;
+        printf("%s  scale: list of sizes (%lu on a 1920x1200 panel)\n", bad ? "FAIL" : "PASS", n);
+        if (bad) fails++;
+    }
+    /* 2:3 starts at -1/6 (0xD555 -> 0x3554); 1:1 at 0 with the trip bit */
+    bad = bv_fit_phase(1280, 1920) != 0x3554UL || bv_fit_phase(1200, 1200) != 0x0001UL;
+    printf("%s  scale: start phase\n", bad ? "FAIL" : "PASS");
+    if (bad) fails++;
+}
+
 int main(int argc, char **argv)
 {
     int i, p = 0;
@@ -603,6 +639,7 @@ int main(int argc, char **argv)
     if (!strcmp(what, "sync") || !strcmp(what, "all")) t_sync();
     if (!strcmp(what, "shape") || !strcmp(what, "all")) t_shape();
     if (!strcmp(what, "turn") || !strcmp(what, "all")) test_turn();
+    if (!strcmp(what, "fit") || !strcmp(what, "all")) test_fit();
     if (!strcmp(what, "shadow")) t_shadow(argc > 2 ? argv[2] : "BANANAGD");
     if (!strcmp(what, "all")) t_dll("BANANAGD", 0);
     printf("== %d failure(s)\n", fails);

@@ -14,6 +14,7 @@
 #include "bv_hwptr.h"
 #include "bv_shape.h"
 #include "bv_bright.h"
+#include "bv_scale.h"
 
 #define PLANE_CTL      0x70180
 #define PLANE_SIZE     0x70190
@@ -184,6 +185,7 @@ static void APIENTRY pointer_thread(ULONG arg)
             notes++;
             bv_note3("hwptr: event count, last, hidden", seen, lastEvent, hidden);
         }
+        bv_scale_show(!hidden);          /* full-screen sessions need the firmware's setting */
         level = value ? value((HWND)1 /* HWND_DESKTOP */, SYSVALUE_POINTERLEVEL) : 0;
         if (level != lastLevel && levelNotes < 20) {
             levelNotes++;
@@ -233,6 +235,13 @@ static void APIENTRY pointer_thread(ULONG arg)
         }
         bv_wait_ms(&timer, 8);
     }
+}
+
+void bv_hwptr_size(BV_U32 width, BV_U32 height)
+{
+    if (h.turn || !width) return;
+    h.width = width;
+    h.height = height;
 }
 
 void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32 height,
