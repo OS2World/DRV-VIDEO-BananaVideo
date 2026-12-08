@@ -15,7 +15,7 @@
 #define BV_G9_PLANE_SIZE     0x70190UL
 #define BV_G9_PLANE_SURF     0x7019CUL
 #define BV_G9_PLANE_OFFSET   0x701A4UL
-#define BV_G9_MAP_BYTES      0x80000UL    /* register window mapped from BAR0 */
+#define BV_G9_MAP_BYTES      0xD0000UL    /* register window mapped from BAR0, backlight included */
 #define BV_G9_APERTURE_LIMIT 0x10000000UL /* a surface must start in the first 256 MB */
 
 typedef struct {

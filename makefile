@@ -8,9 +8,9 @@ ATTR = segment type data shared resident preload segment type code shared reside
 
 COREL = bin\d\bv_entry.obj,bin\d\bv_core.obj,bin\d\bv_proc.obj,bin\d\bv_vman.obj,bin\d\bv_pci.obj,bin\d\bv_names.obj,bin\d\bdm_fb.obj,bin\d\bv_fbconf.obj,bin\d\bdm_gen9.obj,bin\d\bv_gen9.obj,bin\d\bv_shadow.obj,bin\d\bv_sync.obj
 CORE = bin\d\bv_entry.obj bin\d\bv_core.obj bin\d\bv_proc.obj bin\d\bv_vman.obj bin\d\bv_pci.obj bin\d\bv_names.obj bin\d\bdm_fb.obj bin\d\bv_fbconf.obj bin\d\bdm_gen9.obj bin\d\bv_gen9.obj bin\d\bv_shadow.obj bin\d\bv_sync.obj
-HDRS = src\include\bv.h src\include\bv_vman.h src\include\bv_fbconf.h src\include\bv_gen9.h src\include\bv_shadow.h src\include\bv_hwptr.h src\include\bv_shape.h
+HDRS = src\include\bv.h src\include\bv_vman.h src\include\bv_fbconf.h src\include\bv_gen9.h src\include\bv_shadow.h src\include\bv_hwptr.h src\include\bv_shape.h src\include\bv_bright.h
 
-all: bin\bananagd.dll bin\bananahw.dll bin\bananafl.dll bin\bvtest.exe bin\bvprobe.exe bin\bvbench.exe .SYMBOLIC
+all: bin\bananagd.dll bin\bananahw.dll bin\bananafl.dll bin\bvtest.exe bin\bvprobe.exe bin\bvbench.exe bin\bvbright.exe .SYMBOLIC
 
 bin\d\bv_entry.obj: src\gradd\bv_entry.c $(HDRS)
 	wcc386 $(DFLAGS) -fo=$@ src\gradd\bv_entry.c
@@ -59,8 +59,10 @@ bin\e\bv_shape.obj: src\gradd\bv_shape.c $(HDRS)
 	wcc386 $(EFLAGS) -fo=$@ src\gradd\bv_shape.c
 bin\d\bv_hwptr.obj: src\gradd\bv_hwptr.c $(HDRS)
 	wcc386 $(DFLAGS) -fo=$@ src\gradd\bv_hwptr.c
-HWL = bin\d\bv_entry.obj,bin\d\core_hw.obj,bin\d\bv_proc.obj,bin\d\bv_vman.obj,bin\d\bv_pci.obj,bin\d\bv_names.obj,bin\d\bdm_fb.obj,bin\d\bv_fbconf.obj,bin\d\bdm_gen9.obj,bin\d\bv_gen9.obj,bin\d\bv_shadow.obj,bin\d\bv_sync.obj,bin\d\bdm_select.obj,bin\d\bv_hwptr.obj,bin\d\bv_shape.obj
-bin\bananahw.dll: $(CORE) bin\d\core_hw.obj bin\d\bv_hwptr.obj bin\d\bv_shape.obj bin\d\bdm_select.obj
+bin\d\bv_bright.obj: src\gradd\bv_bright.c $(HDRS)
+	wcc386 $(DFLAGS) -fo=$@ src\gradd\bv_bright.c
+HWL = bin\d\bv_entry.obj,bin\d\core_hw.obj,bin\d\bv_proc.obj,bin\d\bv_vman.obj,bin\d\bv_pci.obj,bin\d\bv_names.obj,bin\d\bdm_fb.obj,bin\d\bv_fbconf.obj,bin\d\bdm_gen9.obj,bin\d\bv_gen9.obj,bin\d\bv_shadow.obj,bin\d\bv_sync.obj,bin\d\bdm_select.obj,bin\d\bv_hwptr.obj,bin\d\bv_shape.obj,bin\d\bv_bright.obj
+bin\bananahw.dll: $(CORE) bin\d\core_hw.obj bin\d\bv_hwptr.obj bin\d\bv_bright.obj bin\d\bv_shape.obj bin\d\bdm_select.obj
 	wlink system os2v2_dll $(ATTR) name $@ file $(HWL) option quiet,map=bin\bananahw.map library os2386 export HWEntry.1 resident
 
 bin\e\bv_vman.obj: src\gradd\bv_vman.c $(HDRS)
@@ -87,3 +89,8 @@ bin\e\bvbench.obj: tools\bvbench.c
 	wcc386 $(EFLAGS) -ox -fo=$@ tools\bvbench.c
 bin\bvbench.exe: bin\e\bvbench.obj
 	wlink system os2v2_pm name $@ file bin\e\bvbench.obj option quiet,stack=64k
+
+bin\e\bvbright.obj: tools\bvbright.c $(HDRS)
+	wcc386 $(EFLAGS) -fo=$@ tools\bvbright.c
+bin\bvbright.exe: bin\e\bvbright.obj
+	wlink system os2v2 name $@ file bin\e\bvbright.obj option quiet

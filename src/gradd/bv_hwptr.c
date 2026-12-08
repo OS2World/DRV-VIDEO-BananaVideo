@@ -13,6 +13,7 @@
 #include "bv_shadow.h"
 #include "bv_hwptr.h"
 #include "bv_shape.h"
+#include "bv_bright.h"
 
 #define PLANE_CTL      0x70180
 #define PLANE_SIZE     0x70190
@@ -136,6 +137,7 @@ static void APIENTRY pointer_thread(ULONG arg)
 
     (void)arg;
     DosSleep(START_DELAY_MS);
+    bv_bright_start(h.mmio);
     if (DosLoadModule((PSZ)err, sizeof err, (PSZ)"PMWIN", &pm) != 0 ||
         DosQueryProcAddr(pm, PMWIN_WINQUERYPOINTERPOS, 0, &fn) != 0) {
         bv_note3("hwptr: no position function", 0, 0, 0);
@@ -206,6 +208,7 @@ static void APIENTRY pointer_thread(ULONG arg)
             }
         }
         if (++loops == 4000) bv_note3("hwptr: loops moves position", loops, moves, last);
+        if (!(loops & 31)) bv_bright_poll();           /* about four times a second */
         bv_wait_ms(&timer, 8);
     }
 }

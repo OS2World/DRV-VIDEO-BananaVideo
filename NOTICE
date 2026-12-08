@@ -20,6 +20,8 @@ Those files are under the MIT licence, Copyright (c) Intel Corporation. No i915 
 only these hardware facts are used.
 The hardware pointer (src/gradd/bv_hwptr.c) likewise follows the register definitions
 and the write order of intel_cursor.c and intel_cursor_regs.h (MIT, Copyright (c) Intel Corporation). GPL-licensed i915 files and libgfxinit are not used.
+The brightness control (src/gradd/bv_bright.c) follows intel_backlight_regs.h and
+intel_backlight.c (MIT, Copyright (c) Intel Corporation).
 
 Source comments of the form "SPEC n" refer to sections of the OpenGRADD interface notes,
 which are not part of this repository.

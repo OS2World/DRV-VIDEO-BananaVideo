@@ -15,7 +15,7 @@ back is then a command prompt from the boot menu. Read "Removing it" before you 
 - Intel Skylake graphics `8086:1916`, booted through UEFI. Tried on one machine only: Lenovo
   Miix 510-12ISK.
 - ArcaOS with a GRADD video driver already working (`SET GRADD_CHAINS=C1` and a `SET C1=` line).
-- `bananagd.dll`, `bananahw.dll` and `bvprobe.exe`, from the release zip or built with `build.cmd`.
+- `bananagd.dll`, `bananahw.dll`, `bvprobe.exe` and `bvbright.exe`, from the release zip or built with `build.cmd`.
 
 The fast version needs the automatic detection. Do not use it with `BANANA_FB`, or on a machine
 where `bvprobe` does not print `DETECTED:`: it tells ArcaOS that it draws the pointer, and then
@@ -60,6 +60,18 @@ Once the trial has worked, put in `C:\CONFIG.SYS`, in place of your old `SET C1=
     SET C1=BANANAHW
 
 Edit with an editor that keeps the OS/2 line endings (`E.EXE`, TEDIT).
+
+## Brightness (fast version only)
+
+Copy `bvbright.exe` to `C:\OS2`. It asks the driver to change the panel brightness:
+
+    bvbright            shows it
+    bvbright 60         sets 60 percent (10 to 100)
+    bvbright up         10 percent brighter (down: dimmer)
+
+The screen starts at the firmware's level (full on the test machine). For another starting level
+add `SET BANANA_BRIGHT=60` to `CONFIG.SYS` before `SET C1=`. The keyboard's brightness keys do
+not reach ArcaOS.
 
 ## Known limits
 
