@@ -1,0 +1,92 @@
+# Installing and removing Banana Video
+
+Experimental software. A wrong video driver can leave a black screen at boot, and the only way
+back is then a command prompt from the boot menu. Read "Removing it" before you start.
+
+## Which version
+
+| Driver | `CONFIG.SYS` | What you get |
+| --- | --- | --- |
+| `BANANAHW.DLL` (fast) | `SET BANANA_SHADOW=1` and `SET C1=BANANAHW` | fast dragging and scrolling; pointer drawn by the Intel chip |
+| `BANANAGD.DLL` (plain) | `SET C1=BANANAGD` | simplest; ArcaOS draws the pointer; dragging and scrolling are slow |
+
+## What you need
+
+- Intel Skylake graphics `8086:1916`, booted through UEFI. Tried on one machine only: Lenovo
+  Miix 510-12ISK.
+- ArcaOS with a GRADD video driver already working (`SET GRADD_CHAINS=C1` and a `SET C1=` line).
+- `bananagd.dll`, `bananahw.dll` and `bvprobe.exe`, from the release zip or built with `build.cmd`.
+
+The fast version needs the automatic detection. Do not use it with `BANANA_FB`, or on a machine
+where `bvprobe` does not print `DETECTED:`: it tells ArcaOS that it draws the pointer, and then
+none appears.
+
+## 1. Check the machine (changes nothing)
+
+    bvprobe.exe
+
+Go on only if it prints `DETECTED:` with your screen's real resolution.
+
+## 2. Back up and copy
+
+    copy C:\CONFIG.SYS C:\CONFIG.PREBANANA
+    copy bananagd.dll C:\OS2\DLL\BANANAGD.DLL
+    copy bananahw.dll C:\OS2\DLL\BANANAHW.DLL
+
+If `C:\CONFIG.PREBANANA` already exists, keep it and use another name, so that you do not
+overwrite the only copy of your original configuration. Write down your current `SET C1=` line.
+
+A driver file that is in use cannot be overwritten. To update it, boot once with another driver.
+
+## 3. Try it once (recommended)
+
+In `C:\CONFIG.SYS`, replace your `SET C1=...` line with these (fast version):
+
+    CALL=C:\OS2\CMD.EXE /C copy C:\CONFIG.PREBANANA C:\CONFIG.SYS
+    SET BANANA_SHADOW=1
+    SET C1=BANANAHW
+
+The first line puts the old file back early in the boot, so the change lasts for one boot only.
+If the screen stays black or the system freezes, wait two minutes, switch off, and switch on.
+
+For a log of the start, also add `SET BANANA_LOG=C:\banana.log` before `SET C1=`. The log grows
+with every program started, so remove the line afterwards.
+
+## 4. Keep it
+
+Once the trial has worked, put in `C:\CONFIG.SYS`, in place of your old `SET C1=` line:
+
+    SET BANANA_SHADOW=1
+    SET C1=BANANAHW
+
+Edit with an editor that keeps the OS/2 line endings (`E.EXE`, TEDIT).
+
+## Known limits
+
+- Win-OS/2 full screen: the Windows pointer is shown but does not move, although the mouse
+  works (fast version only; the plain version moves it). Examined and parked: no usable pointer
+  positions reach the driver from that session.
+- No hardware acceleration and no change of resolution.
+- Fast version: the screen is updated about 35 to 60 times a second; pointer pixels that would invert
+  the screen (the text I-beam) are black with a white edge; after a DIVE program has drawn, a
+  screen capture of that area is black until the desktop redraws it.
+
+## Removing it
+
+From the running system: set the `SET C1=` line back to what it was (for example
+`SET C1=VBE2GRAD`), remove the `SET BANANA_` lines, and restart.
+
+From a black screen or a hang: at the start of the boot press **Alt+F1**, choose the command
+prompt, and run
+
+    copy C:\CONFIG.PREBANANA C:\CONFIG.SYS
+
+then restart. This restores the whole file as it was on the day of the backup, so changes made to
+`CONFIG.SYS` since then are lost. OS/2 `copy` takes no `/y` switch.
+
+The DLLs can stay in `C:\OS2\DLL`; they are not loaded unless `SET C1=` names them.
+
+## Reporting a problem
+
+Note what you were doing and, if there is a trap screen, photograph it. If the problem repeats,
+add `SET BANANA_LOG=C:\banana.log` before `SET C1=` and keep the file from the next failing boot.

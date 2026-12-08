@@ -1,0 +1,25 @@
+Banana Video
+============
+
+Licence: BSD 3-Clause (see LICENSE).
+
+OpenGRADD
+---------
+The GRADD side (src/gradd, src/include/bv*.h, the framebuffer-setting backend and the console
+tests) is derived from the OpenGRADD sample of the OW32DK driver kit
+(DEV-DRV-OW32DK, samples/gradd, release 0.23), BSD 3-Clause,
+Copyright (c) 2026, OpenGRADD contributors.
+
+Linux i915
+----------
+Register offsets and bit fields used in src/include/bv_gen9.h and src/bdm/bv_gen9.c follow the
+Linux i915 display driver, commit 05441d6, files
+  drivers/gpu/drm/i915/display/intel_display_regs.h
+  drivers/gpu/drm/i915/display/skl_universal_plane_regs.h
+Those files are under the MIT licence, Copyright (c) Intel Corporation. No i915 code is copied;
+only these hardware facts are used.
+The hardware pointer (src/gradd/bv_hwptr.c) likewise follows the register definitions
+and the write order of intel_cursor.c and intel_cursor_regs.h (MIT, Copyright (c) Intel Corporation). GPL-licensed i915 files and libgfxinit are not used.
+
+Source comments of the form "SPEC n" refer to sections of the OpenGRADD interface notes,
+which are not part of this repository.

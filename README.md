@@ -1,0 +1,46 @@
+# Banana Video
+
+An open display driver for ArcaOS, aimed first at Intel Skylake graphics (8086:1916).
+
+**State: version 0.1, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
+Read [INSTALL.md](INSTALL.md) before installing. Two builds:
+
+- `BANANAGD.DLL`: plain. Draws into the screen the firmware set up; ArcaOS draws the pointer.
+  Window dragging and scrolling are slow (they read video memory).
+- `BANANAHW.DLL`: fast, with `SET BANANA_SHADOW=1`: a copy of the screen in system memory
+  (fast dragging) and a pointer drawn by the Intel cursor plane, with the ArcaOS pointer shapes
+  and pointer sets (screen-inverting pixels are shown black with a white edge).
+  In Win-OS/2 full screen the pointer does not move; video playback works on the test machine.
+
+No acceleration, no change of resolution. Experimental: keep a way back.
+
+## Folders
+
+| Folder | Content |
+| --- | --- |
+| `src\gradd` | the GRADD side: entry point, VMAN helpers, PCI access |
+| `src\bdm` | backends: Intel Gen9 detection, and the manual framebuffer setting |
+| `src\include` | headers |
+| `test` | console tests; they never change the display |
+| `tools` | `bvprobe` (what the driver would detect, read only) and `bvbench` (drawing speed) |
+
+## Build and test (on ArcaOS, Open Watcom 2)
+
+    build.cmd
+    test\runtests.cmd C:\full\path\of\the\project
+
+Output is in `bin\`, logs in `build.log` and `bin\runtests.log`.
+
+## Settings (CONFIG.SYS)
+
+| Setting | Meaning |
+| --- | --- |
+| none | detect the framebuffer from the Intel registers |
+| `SET BANANA_FB=phys,width,height,bpp,stride[,format]` | use exactly this framebuffer; no detection |
+| `SET BANANA_LOG=file` | start-up notes |
+| `SET BANANA_SHADOW=1` | screen copy in system memory (or a copy interval in ms, 5 to 200) |
+| `SET BANANA_TRACE=file` | post-mortem trace of the calls |
+
+## Licence
+
+BSD 3-Clause. See `LICENSE` and `NOTICE`.
