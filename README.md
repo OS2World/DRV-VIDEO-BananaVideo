@@ -2,7 +2,7 @@
 
 An open display driver for ArcaOS, aimed first at Intel Skylake graphics (8086:1916).
 
-**State: version 0.7, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
+**State: version 0.7.1, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
 Read [INSTALL.md](INSTALL.md) before installing. Two builds:
 
 - `BANANAGD.DLL`: plain. Draws into the screen the firmware set up; ArcaOS draws the pointer.
