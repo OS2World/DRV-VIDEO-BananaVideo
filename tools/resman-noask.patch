@@ -1,0 +1,27 @@
+--- RESMAN.C
++++ RESMAN.C
+@@ -26643,5 +26643,5 @@
+  w=strtoul(a,&end1,10);h=strtoul(b,&end2,10);
+  if(*end1 || *end2 || w<640UL || h<480UL || w>32767UL || h>32767UL)return 2;
+- if(lang){char *end3;l=strtoul(lang,&end3,10);if(*end3 || l>5UL)return 2;}
++ if(lang){char *end3;l=strtoul(lang,&end3,10);if(*end3 || l>6UL)return 2;}
+  hab=WinInitialize(0);if(!hab)return 2;
+  g_probe_hab=hab;
+@@ -26678,5 +26678,5 @@
+  line[0]=0;fgets(line,sizeof(line),f);fclose(f);
+  remove("RMKSM.REQ");
+- if(sscanf(line,"RESMAN2-KSM-1 %lu %lu %lu %c",&w,&h,&l,&extra)!=3 || l>5UL)return;
++ if(sscanf(line,"RESMAN2-KSM-1 %lu %lu %lu %c",&w,&h,&l,&extra)!=3 || l>6UL)return;
+  for(i=0;i<count;i++)if(m[i].ulHorizResolution==w && m[i].ulVertResolution==h && m[i].ulBpp==g_active_bpp)break;
+  if(i>=count)return;
+@@ -27153,5 +27153,9 @@
+        WinQuerySysValue(HWND_DESKTOP,SV_CYSCREEN)==h5035){
+      g5035_request_pending=0;
+-     if(!resman5035_confirm_show(w5035,h5035)){
++     if(g5035_lang==6){
++      /* language number 6: a program asked, nobody is there to press Yes */
++      if(g_log){fprintf(g_log,"RESMAN5036_KSM_NOASK current=%08lX\n",ui_current_id);fflush(g_log);}
++      ui_quit=1;
++     }else if(!resman5035_confirm_show(w5035,h5035)){
+       /* Fail closed if PM cannot create the confirmation window. */
+       g5035_answer=-1;g5035_confirming=1;

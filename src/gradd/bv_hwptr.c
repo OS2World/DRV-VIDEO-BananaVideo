@@ -46,7 +46,7 @@
 typedef BOOL (APIENTRY *QueryPos)(HWND, PPOINTL);
 typedef LONG (APIENTRY *QueryValue)(HWND, LONG);
 
-static volatile BV_U32 hidden, events, lastEvent;
+static volatile BV_U32 hidden, events, lastEvent, reshape;
 static BV_Shape shape;                  /* the latest picture from SETPTR */
 static volatile BV_U32 shapeSerial;     /* odd while it is being written */
 static BV_U32 rendered[IMAGE_SIDE * IMAGE_SIDE];
@@ -203,6 +203,11 @@ static void APIENTRY pointer_thread(ULONG arg)
             notes++;
             bv_note3("hwptr: event count, last, hidden", seen, lastEvent, hidden);
         }
+        if (reshape) {                   /* the screen was turned: the pointer picture too */
+            reshape = 0;
+            if (shapeSerial) loaded = 0;
+            else draw_arrow();
+        }
         bv_scale_show(!hidden);          /* full-screen sessions need the firmware's setting */
         level = value ? value((HWND)1 /* HWND_DESKTOP */, SYSVALUE_POINTERLEVEL) : 0;
         if (level != lastLevel && levelNotes < 20) {
@@ -250,15 +255,25 @@ static void APIENTRY pointer_thread(ULONG arg)
         if (!(loops & 3)) {                            /* brightness and screen off */
             if (!query((HWND)1 /* HWND_DESKTOP */, &pt)) pt.x = pt.y = 0;
             bv_bright_poll(events, ((BV_U32)pt.y << 16) | ((BV_U32)pt.x & 0xFFFF));
-            if (bv_bright_flip()) {                    /* half a turn, done by the chip */
+            if (bv_bright_flip(h.flipped)) {                    /* half a turn, done by the chip */
                 h.flipped = !h.flipped;
                 REG(PLANE_CTL) = (REG(PLANE_CTL) & ~3UL) | (h.flipped ? PLANE_TURNED : 0);
                 REG(PLANE_SURF) = REG(PLANE_SURF);     /* makes it take effect */
                 bv_note3("hwptr: half turn, flipped, plane control", h.flipped, REG(PLANE_CTL), 0);
             }
+            bv_bright_setflipped(h.flipped);
         }
         bv_wait_ms(&timer, 8);
     }
+}
+
+void bv_hwptr_turn(BV_U32 rotation, BV_U32 width, BV_U32 height)
+{
+    if (!width) return;
+    h.width = width;
+    h.height = height;
+    h.turn = rotation;
+    reshape = 1;
 }
 
 void bv_hwptr_size(BV_U32 width, BV_U32 height)

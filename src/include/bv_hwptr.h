@@ -21,6 +21,9 @@ void bv_hwptr_start(volatile BV_U32 *mmio, BV_U8 *aperture, BV_U32 width, BV_U32
 /* Another picture size on an unturned screen. */
 void bv_hwptr_size(BV_U32 width, BV_U32 height);
 
+/* Turn the picture (0, 90, 270) and use this real screen size from now on. */
+void bv_hwptr_turn(BV_U32 rotation, BV_U32 width, BV_U32 height);
+
 /* Ring 3, from SETPTR (pin: HWSETPTRIN): keeps the picture. Memory copies only. */
 void bv_hwptr_shape(const void *pin);
 

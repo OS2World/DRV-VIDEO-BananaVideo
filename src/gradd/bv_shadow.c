@@ -35,7 +35,7 @@ static BV_U32 pending, rects[MAXRECTS][4];   /* announced direct drawing */
 static BV_U32 lineDwords, lines;      /* of the picture ArcaOS draws */
 static BV_U32 turn, screenDwords, room;
 static BV_U32 interval;         /* ms; 0 = feature off */
-static volatile BV_U32 beat, resend;
+static volatile BV_U32 beat, resend, hold, inSync;
 static BV_U32 failed;
 
 static ULONG ms_now(void)
@@ -107,11 +107,19 @@ static void APIENTRY flush_thread(ULONG arg)
         int full = (seen != resend);
         seen = resend;
         beat = ms_now();
-        if (turn)
-            sent = bv_shadow_sync_turned((const BV_U32 *)shadow, ref, screen, lineDwords, lines,
-                                         screenDwords, turn, full);
-        else
-            sent = bv_shadow_sync((const BV_U32 *)shadow, ref, screen, lineDwords, lines, full);
+        inSync = 1;
+        if (hold) {                     /* the picture is being turned or resized: wait */
+            inSync = 0;
+            seen = resend - 1;
+            sent = 0;
+        } else {
+            if (turn)
+                sent = bv_shadow_sync_turned((const BV_U32 *)shadow, ref, screen, lineDwords, lines,
+                                             screenDwords, turn, full);
+            else
+                sent = bv_shadow_sync((const BV_U32 *)shadow, ref, screen, lineDwords, lines, full);
+            inSync = 0;
+        }
         passes++;
         now = ms_now();
         if (sent) { busy++; kb += (sent + 1023) >> 10; lastChange = now; }
@@ -197,6 +205,23 @@ void bv_shadow_size(BV_U32 stride, BV_U32 height)
     screenDwords = stride / 4;
     lines = height;
     resend++;
+}
+
+void bv_shadow_turn(BV_U32 rotation, BV_U32 width, BV_U32 height)
+{
+    BV_U32 i, tries;
+
+    if (!shadow || !width || !height || width * height * 4 > room) return;
+    hold = 1;                    /* the copying thread leaves the picture alone while it changes */
+    for (tries = 0; inSync && tries < 50; tries++) DosSleep(1);
+    for (i = 0; i < width * height; i++) ((volatile BV_U32 *)shadow)[i] = 0;
+    lines = 0;
+    turn = rotation;
+    screenDwords = width;
+    lineDwords = rotation ? height : width;
+    lines = rotation ? width : height;
+    resend++;
+    hold = 0;
 }
 
 /* one rectangle of the screen now holds somebody else's pixels */

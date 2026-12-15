@@ -31,6 +31,8 @@ BV_U8 *bv_shadow_attach(BV_U8 *vram, BV_U32 stride, BV_U32 width, BV_U32 height,
                         BV_U32 reserve);
 /* Another picture size (unturned screens only, within what was reserved); sends everything. */
 void bv_shadow_size(BV_U32 stride, BV_U32 height);
+/* A new real screen size, picture turned by rotation (0, 90, 270); clears the picture and sends everything. */
+void bv_shadow_turn(BV_U32 rotation, BV_U32 width, BV_U32 height);
 
 /* Marks a pixel of the shadow whose screen content is somebody else's. Drawing leaves the unused
    top byte of a pixel 0, so a real pixel never equals it. It is never sent to the screen. */

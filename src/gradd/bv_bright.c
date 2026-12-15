@@ -71,6 +71,7 @@ void bv_bright_start(volatile BV_U32 *mmio)
     block->request = 0;
     block->power = 0;
     block->flip = 0;
+    block->flipped = 0;
     block->current = percent();
     block->magic = BV_BRIGHT_MAGIC;
     ready = 1;
@@ -97,11 +98,21 @@ BV_U32 BV_API BananaDpms(BV_U32 cmd, BV_U32 *data)
     return 1;
 }
 
-int bv_bright_flip(void)
+int bv_bright_flip(BV_U32 flipped)
 {
+    BV_U32 ask;
+
     if (!block || !block->flip) return 0;
+    ask = block->flip;
     block->flip = 0;
+    if (ask == 2) return flipped != 0;          /* wants it upright */
+    if (ask == 3) return flipped == 0;          /* wants it upside down */
     return 1;
+}
+
+void bv_bright_setflipped(BV_U32 flipped)
+{
+    if (block) block->flipped = flipped;
 }
 
 void bv_bright_poll(BV_U32 events, BV_U32 pointer)

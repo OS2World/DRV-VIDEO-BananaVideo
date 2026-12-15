@@ -87,6 +87,30 @@ remove the line to go back. `tools/bvrotate.cmd` does this: `bvrotate 90`, `bvro
 cannot change while the desktop is running. In portrait mode DIVE programs (many video players and
 screen savers) draw nothing, and ArcaOS may rearrange the desktop icons.
 
+## Portrait as one more size, and following the tablet (fast version only)
+
+`SET BANANA_PORTRAIT=90` (or `270` for the other way), together with `SET BANANA_SHADOW=1` and
+`SET BANANA_LIST=1`, adds one more size to the list: the whole panel turned (1200x1920 on a
+1920x1200 panel). Switch to it and back like to any other size, without a restart: with ResMan/2
+(see above) pick it in its list. DIVE programs draw nothing while it is on, and ArcaOS may
+rearrange the desktop icons. `bvbright flip` (upside down) works in both directions.
+
+`tools\bvauto.c` is a small program for tablets with an accelerometer: it turns the screen
+when the tablet is turned (landscape, portrait, and both upside down). It was written for the
+Lenovo Miix 510-12ISK and needs two things that are **not** part of Banana Video:
+
+* A sensor library `MIIXACC.DLL` (GPL, from the DRV-I2C-i2c-sensors project) that answers
+  `AccelOpen`, `AccelOrientation` and `AccelClose`. `bvauto` loads it at run time:
+  `detach bvauto.exe /dll C:\path\MIIXACC.DLL /log C:\banana\auto.log`
+  (add `/swap` if portrait stands on its head; `/watch` only prints what the sensor says).
+* ResMan/2 asks "keep this size?" for 15 seconds after every switch and undoes the change if
+  nobody answers, so a program cannot use it as it is. `tools\resman-noask.patch` is a small
+  change to ResMan/2's source (J.P.M., BSD 3-Clause): `/ksm-set width height 6` then switches
+  without the question. Build ResMan/2 with the patch applied; the usual consent is still required.
+  Use it only for programs you trust.
+
+Try it once with a one-boot `CONFIG.SYS` first, as in step 3 above.
+
 ## Screen size (fast version only)
 
 The driver uses the panel's full size, also when the firmware started with a smaller, stretched

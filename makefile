@@ -10,7 +10,7 @@ COREL = bin\d\bv_entry.obj,bin\d\bv_core.obj,bin\d\bv_proc.obj,bin\d\bv_vman.obj
 CORE = bin\d\bv_entry.obj bin\d\bv_core.obj bin\d\bv_proc.obj bin\d\bv_vman.obj bin\d\bv_pci.obj bin\d\bv_names.obj bin\d\bdm_fb.obj bin\d\bv_fbconf.obj bin\d\bdm_gen9.obj bin\d\bv_gen9.obj bin\d\bv_shadow.obj bin\d\bv_sync.obj
 HDRS = src\include\bv.h src\include\bv_vman.h src\include\bv_fbconf.h src\include\bv_gen9.h src\include\bv_shadow.h src\include\bv_hwptr.h src\include\bv_shape.h src\include\bv_bright.h src\include\bv_scale.h
 
-all: bin\bananagd.dll bin\bananahw.dll bin\bananafl.dll bin\bvtest.exe bin\bvprobe.exe bin\bvbench.exe bin\bvbright.exe .SYMBOLIC
+all: bin\bananagd.dll bin\bananahw.dll bin\bananafl.dll bin\bvtest.exe bin\bvprobe.exe bin\bvbench.exe bin\bvbright.exe bin\bvauto.exe .SYMBOLIC
 
 bin\d\bv_entry.obj: src\gradd\bv_entry.c $(HDRS)
 	wcc386 $(DFLAGS) -fo=$@ src\gradd\bv_entry.c
@@ -100,3 +100,8 @@ bin\e\bvbright.obj: tools\bvbright.c $(HDRS)
 	wcc386 $(EFLAGS) -fo=$@ tools\bvbright.c
 bin\bvbright.exe: bin\e\bvbright.obj
 	wlink system os2v2 name $@ file bin\e\bvbright.obj option quiet
+
+bin\e\bvauto.obj: tools\bvauto.c $(HDRS)
+	wcc386 $(EFLAGS) -fo=$@ tools\bvauto.c
+bin\bvauto.exe: bin\e\bvauto.obj
+	wlink system os2v2_pm name $@ file bin\e\bvauto.obj option quiet
