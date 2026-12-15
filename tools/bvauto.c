@@ -103,6 +103,10 @@ static int set_flip(int upsideDown)
     BV_Bright *b = bright_block();
     int i;
 
+    for (i = 0; !b && i < 60; i++) {         /* at boot the driver may not have made its block yet: wait up to 30 s */
+        DosSleep(500);
+        b = bright_block();
+    }
     if (!b) { say("the driver offers no turning", 0, 0); return 0; }
     if ((b->flipped != 0) == (upsideDown != 0)) return 1;
     say("half turn", upsideDown, 0);
