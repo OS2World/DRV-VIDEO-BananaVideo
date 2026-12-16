@@ -20,6 +20,7 @@
  */
 #define INCL_DOS
 #define INCL_DOSERRORS
+#define INCL_DOSDEVIOCTL
 #define INCL_WIN
 #include <os2.h>
 #include <process.h>
@@ -98,6 +99,49 @@ static int set_size(const char *resman, long w, long h)
     return 0;
 }
 
+/* tell the mouse driver the new size, as PM does at start (MOUSE$ 7/51 with a mode record, 7/5D, 7/6C with
+   the rectangle); a live ResMan/2 switch does not, so touch and pen would keep scaling to the old size */
+static void tell_mouse(long w, long h)
+{
+    HFILE hf;
+    ULONG action, plen, dlen, rc51, rc5d, rc6c;
+    USHORT mode[6], rect[4];
+
+    if (DosOpen((PSZ)"MOUSE$", &hf, &action, 0, 0, OPEN_ACTION_OPEN_IF_EXISTS,
+                OPEN_ACCESS_READWRITE | OPEN_SHARE_DENYNONE, NULL)) { say("MOUSE$ not opened", 0, 0); return; }
+    mode[0] = 12;
+    ((UCHAR *)mode)[2] = 2;
+    ((UCHAR *)mode)[3] = 2;
+    mode[2] = 80;
+    mode[3] = 25;
+    mode[4] = (USHORT)w;
+    mode[5] = (USHORT)h;
+    rect[0] = 0; rect[1] = 0; rect[2] = (USHORT)(w - 1); rect[3] = (USHORT)(h - 1);
+    plen = sizeof mode; dlen = 0;
+    rc51 = DosDevIOCtl(hf, 7, 0x51, mode, sizeof mode, &plen, NULL, 0, &dlen);
+    plen = 0; dlen = 0;
+    rc5d = DosDevIOCtl(hf, 7, 0x5D, NULL, 0, &plen, NULL, 0, &dlen);
+    plen = 0; dlen = sizeof rect;
+    rc6c = DosDevIOCtl(hf, 7, 0x6C, NULL, 0, &plen, rect, sizeof rect, &dlen);
+    DosClose(hf);
+    say("mouse range told, answers 51/5D/6C", (long)(rc51 | rc5d << 8), (long)rc6c);
+}
+
+/* tell the touch screen and pen driver (I2CTP.SYS 0.0.11 or later, device I2CTP$) how the picture is turned:
+   n * 90 degrees = how far the tablet is turned clockwise (category 0xB6, function 0x10 + n, no packet).
+   An older driver or none: the call is refused, nothing else happens. */
+static void tell_touch(int n)
+{
+    HFILE hf;
+    ULONG action, rc;
+
+    if (DosOpen((PSZ)"I2CTP$", &hf, &action, 0, 0, OPEN_ACTION_OPEN_IF_EXISTS,
+                OPEN_ACCESS_READWRITE | OPEN_SHARE_DENYNONE, NULL)) { say("I2CTP$ not opened", 0, 0); return; }
+    rc = DosDevIOCtl(hf, 0xB6, 0x10 + n, NULL, 0, NULL, NULL, 0, NULL);
+    DosClose(hf);
+    say("touch turned (quarters), answer", n, (long)rc);
+}
+
 static int set_flip(int upsideDown)
 {
     BV_Bright *b = bright_block();
@@ -174,10 +218,22 @@ int main(int argc, char **argv)
                 say("tablet turned (quarters clockwise)", r, 0);
                 want = r;
                 if (!watch) {
+                    int ok;
                     int portrait = (r == 1 || r == 3);
                     int down = portrait ? ((r == 3) != (swap != 0)) : (r == 2);
-                    if (portrait) { if (set_size(resman, pw, ph)) set_flip(down); }
-                    else { if (set_size(resman, lw, lh)) set_flip(down); }
+                    if (portrait) {
+                        ok = set_size(resman, pw, ph);
+                        if (ok) { tell_mouse(pw, ph); tell_touch(swap ? 4 - (int)r : (int)r); set_flip(down); }
+                    } else {
+                        ok = set_size(resman, lw, lh);
+                        if (ok) { tell_mouse(lw, lh); tell_touch((int)r); set_flip(down); }
+                    }
+                    if (!ok) {                   /* ResMan was busy or the size did not arrive: try again in a few seconds */
+                        say("will try again", 0, 0);
+                        want = -2;
+                        same = 0;
+                        DosSleep(5000);
+                    }
                 }
             }
         }
