@@ -101,8 +101,14 @@ Lenovo Miix 510-12ISK and needs two things that are **not** part of Banana Video
 
 * A sensor library `MIIXACC.DLL` (GPL, from the DRV-I2C-i2c-sensors project) that answers
   `AccelOpen`, `AccelOrientation` and `AccelClose`. `bvauto` loads it at run time:
-  `detach bvauto.exe /dll C:\path\MIIXACC.DLL /log C:\banana\auto.log`
+  `bvauto.exe /dll C:\path\MIIXACC.DLL /log C:\banana\auto.log`
   (add `/swap` if portrait stands on its head; `/watch` only prints what the sensor says).
+  Start it in a normal window, for example from a `.cmd` file in the Startup folder, **not**
+  with `detach`: after each switch `bvauto` tells the mouse driver the new screen size (the
+  calls PM makes at start; `tools\bvrange.c` sends them by hand), and those calls fail with
+  error 22 from a detached program. Touch and pen then follow the new size. If the touch
+  driver `I2CTP.SYS` 0.0.11 or later is installed, `bvauto` also tells it how the picture is
+  turned. A failed switch is tried again after a few seconds.
 * ResMan/2 asks "keep this size?" for 15 seconds after every switch and undoes the change if
   nobody answers, so a program cannot use it as it is. `tools\resman-noask.patch` is a small
   change to ResMan/2's source (J.P.M., BSD 3-Clause): `/ksm-set width height 6` then switches
@@ -110,6 +116,11 @@ Lenovo Miix 510-12ISK and needs two things that are **not** part of Banana Video
   Use it only for programs you trust.
 
 Try it once with a one-boot `CONFIG.SYS` first, as in step 3 above.
+
+Known problem: ArcaOS keeps the last screen size. If the tablet is shut down while the screen is
+in portrait, the next start comes up in portrait and the size list holds only that size, so
+`bvauto` cannot go back to landscape. Turn the tablet to landscape before shutting down, or
+start once without `SET BANANA_LIST=1`.
 
 ## Screen size (fast version only)
 

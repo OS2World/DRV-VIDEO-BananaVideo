@@ -2,7 +2,7 @@
 
 An open display driver for ArcaOS, aimed first at Intel Skylake graphics (8086:1916).
 
-**State: version 0.7.1, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
+**State: version 0.7.2, early test release.** Tried on one machine only: Lenovo Miix 510-12ISK.
 Read [INSTALL.md](INSTALL.md) before installing. Two builds:
 
 - `BANANAGD.DLL`: plain. Draws into the screen the firmware set up; ArcaOS draws the pointer.
@@ -23,7 +23,7 @@ J.P.M. it can also be changed on a running desktop (see INSTALL.md). Experimenta
 | `src\bdm` | backends: Intel Gen9 detection, and the manual framebuffer setting |
 | `src\include` | headers |
 | `test` | console tests; they never change the display |
-| `tools` | `bvprobe` (what the driver would detect, read only), `bvbench` (drawing speed) and `bvbright` (panel brightness, screen off and half turn) `bvauto` (turns the screen when the tablet is turned; see INSTALL.md), `resman-noask.patch` (a small change for ResMan/2, see INSTALL.md), `bvrotate.cmd` (portrait or landscape at the next start) and `bvres.cmd` (screen size at the next start) |
+| `tools` | `bvprobe` (what the driver would detect, read only), `bvbench` (drawing speed) and `bvbright` (panel brightness, screen off and half turn) `bvauto` (turns the screen when the tablet is turned; see INSTALL.md), `bvrange` (tells the mouse driver a new screen size by hand), `resman-noask.patch` (a small change for ResMan/2, see INSTALL.md), `bvrotate.cmd` (portrait or landscape at the next start) and `bvres.cmd` (screen size at the next start) |
 
 ## Build and test (on ArcaOS, Open Watcom 2)
 
